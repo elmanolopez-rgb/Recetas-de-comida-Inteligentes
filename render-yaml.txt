@@ -1,0 +1,40 @@
+databases:
+  - name: fridgechef-db
+    databaseName: fridgechef
+    user: fridgechef
+    plan: free
+
+services:
+  - type: web
+    name: fridgechef-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: node index.js
+    plan: free
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fridgechef-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: NODE_ENV
+        value: production
+
+  - type: web
+    name: fridgechef-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          name: fridgechef-backend
+          type: web
+          property: host
+      - key: VITE_ANTHROPIC_API_KEY
+        sync: false

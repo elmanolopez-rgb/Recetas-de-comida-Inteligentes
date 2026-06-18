@@ -1,0 +1,68 @@
+import { useState, useEffect } from "react";
+import AuthScreen from "./components/AuthScreen";
+import FridgeTab from "./components/FridgeTab";
+import RecipesTab from "./components/RecipesTab";
+import HealthyTab from "./components/HealthyTab";
+import ShoppingTab from "./components/ShoppingTab";
+
+const TABS = [
+  { id: "fridge", icon: "🧊", label: "Nevera" },
+  { id: "recipes", icon: "🍳", label: "Recetas" },
+  { id: "healthy", icon: "🥗", label: "Salud" },
+  { id: "shopping", icon: "🛒", label: "Súper" },
+];
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [tab, setTab] = useState("fridge");
+
+  useEffect(() => {
+    const saved = localStorage.getItem("fc_user");
+    if (saved) setUser(JSON.parse(saved));
+  }, []);
+
+  function login(u, token) {
+    localStorage.setItem("fc_token", token);
+    localStorage.setItem("fc_user", JSON.stringify(u));
+    setUser(u);
+  }
+
+  function logout() {
+    localStorage.removeItem("fc_token");
+    localStorage.removeItem("fc_user");
+    setUser(null);
+  }
+
+  if (!user) return <AuthScreen onLogin={login} />;
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#0f0f1a", display: "flex", flexDirection: "column", maxWidth: 480, margin: "0 auto" }}>
+      {/* Header */}
+      <div style={{ background: "linear-gradient(135deg,#1a1a2e,#16213e)", padding: "16px 20px 12px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        <div>
+          <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 11, margin: 0 }}>Hola,</p>
+          <h2 style={{ color: "#fff", fontSize: 18, fontWeight: 800, margin: 0 }}>{user.name} 👋</h2>
+        </div>
+        <button onClick={logout} style={{ background: "rgba(255,255,255,0.08)", border: "none", color: "rgba(255,255,255,0.6)", padding: "8px 14px", borderRadius: 10, cursor: "pointer", fontSize: 12 }}>Salir</button>
+      </div>
+
+      {/* Content */}
+      <div style={{ flex: 1, overflowY: "auto", paddingBottom: 80 }}>
+        {tab === "fridge"   && <FridgeTab />}
+        {tab === "recipes"  && <RecipesTab />}
+        {tab === "healthy"  && <HealthyTab />}
+        {tab === "shopping" && <ShoppingTab />}
+      </div>
+
+      {/* Bottom Nav */}
+      <div style={{ position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 480, background: "rgba(15,15,26,0.97)", backdropFilter: "blur(20px)", borderTop: "1px solid rgba(255,255,255,0.08)", display: "flex", padding: "8px 0 12px" }}>
+        {TABS.map(t => (
+          <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: 1, background: "none", border: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+            <span style={{ fontSize: 22, filter: tab === t.id ? "none" : "grayscale(1) opacity(0.4)" }}>{t.icon}</span>
+            <span style={{ fontSize: 10, fontWeight: 700, color: tab === t.id ? "#f093fb" : "rgba(255,255,255,0.3)" }}>{t.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,70 @@
+import { useState, useEffect } from "react";
+import { api } from "../api";
+
+const CATEGORIES = ["🥩 Carnes","🥦 Verduras","🍎 Frutas","🥛 Lácteos","🌾 Granos","🧂 Condimentos","🥫 Enlatados","Otro"];
+
+export default function FridgeTab() {
+  const [items, setItems] = useState([]);
+  const [name, setName] = useState("");
+  const [cat, setCat] = useState("Otro");
+  const [filter, setFilter] = useState("Todos");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.getIngredients().then(setItems).finally(() => setLoading(false));
+  }, []);
+
+  async function add() {
+    if (!name.trim()) return;
+    const item = await api.addIngredient(name.trim(), cat);
+    setItems(prev => [item, ...prev]);
+    setName("");
+  }
+
+  async function remove(id) {
+    await api.deleteIngredient(id);
+    setItems(prev => prev.filter(i => i.id !== id));
+  }
+
+  const allCats = ["Todos", ...CATEGORIES];
+  const filtered = filter === "Todos" ? items : items.filter(i => i.category === filter);
+
+  return (
+    <div style={{ padding: 20 }}>
+      <h2 style={{ color: "#fff", fontSize: 20, fontWeight: 800, marginBottom: 4 }}>🧊 Mi Nevera</h2>
+      <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 12, marginBottom: 20 }}>{items.length} ingrediente(s)</p>
+
+      <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: 16, padding: 16, marginBottom: 20, border: "1px solid rgba(255,255,255,0.08)" }}>
+        <input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === "Enter" && add()} placeholder="Agregar ingrediente..."
+          style={{ width: "100%", padding: "12px 14px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, color: "#fff", fontSize: 14, outline: "none", boxSizing: "border-box", marginBottom: 10 }} />
+        <select value={cat} onChange={e => setCat(e.target.value)}
+          style={{ width: "100%", padding: "10px 14px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, color: "#fff", fontSize: 13, marginBottom: 12, outline: "none" }}>
+          {CATEGORIES.map(c => <option key={c} value={c} style={{ background: "#1a1a2e" }}>{c}</option>)}
+        </select>
+        <button onClick={add} style={{ width: "100%", padding: "12px 0", background: "linear-gradient(135deg,#667eea,#764ba2)", border: "none", borderRadius: 10, color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>+ Agregar</button>
+      </div>
+
+      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 16, paddingBottom: 4 }}>
+        {allCats.map(c => (
+          <button key={c} onClick={() => setFilter(c)} style={{ flexShrink: 0, padding: "6px 12px", borderRadius: 20, border: "none", cursor: "pointer", fontSize: 11, fontWeight: 700, background: filter === c ? "linear-gradient(135deg,#667eea,#764ba2)" : "rgba(255,255,255,0.08)", color: filter === c ? "#fff" : "rgba(255,255,255,0.5)" }}>
+            {c.split(" ").slice(-1)[0]}
+          </button>
+        ))}
+      </div>
+
+      {loading && <p style={{ color: "rgba(255,255,255,0.3)", textAlign: "center" }}>Cargando...</p>}
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {filtered.length === 0 && !loading && <p style={{ color: "rgba(255,255,255,0.3)", textAlign: "center", marginTop: 20 }}>Sin ingredientes</p>}
+        {filtered.map(i => (
+          <div key={i.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: "12px 16px", border: "1px solid rgba(255,255,255,0.07)" }}>
+            <div>
+              <p style={{ color: "#fff", margin: 0, fontSize: 14, fontWeight: 600 }}>{i.name}</p>
+              <p style={{ color: "rgba(255,255,255,0.35)", margin: 0, fontSize: 11 }}>{i.category}</p>
+            </div>
+            <button onClick={() => remove(i.id)} style={{ background: "rgba(245,87,108,0.15)", border: "none", color: "#f5576c", width: 32, height: 32, borderRadius: 8, cursor: "pointer", fontSize: 14 }}>✕</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

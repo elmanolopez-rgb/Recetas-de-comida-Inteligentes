@@ -1,0 +1,97 @@
+import { useState, useEffect } from "react";
+import { api } from "../api";
+
+export default function ShoppingTab() {
+  const [items, setItems] = useState([]);
+  const [name, setName] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => { api.getShopping().then(setItems).finally(() => setLoading(false)); }, []);
+
+  async function add() {
+    if (!name.trim()) return;
+    const item = await api.addShoppingItem(name.trim());
+    setItems(prev => [...prev, item]);
+    setName("");
+  }
+
+  async function toggle(id, checked) {
+    await api.toggleShoppingItem(id, !checked);
+    setItems(prev => prev.map(i => i.id === id ? { ...i, checked: !i.checked } : i));
+  }
+
+  async function remove(id) {
+    await api.deleteShoppingItem(id);
+    setItems(prev => prev.filter(i => i.id !== id));
+  }
+
+  async function clearChecked() {
+    await api.clearChecked();
+    setItems(prev => prev.filter(i => !i.checked));
+  }
+
+  async function aiSuggest() {
+    setAiLoading(true);
+    const ings = await api.getIngredients();
+    const ingList = ings.map(i => i.name).join(", ") || "ninguno";
+    const prompt = `Ingredientes en nevera: ${ingList}. Sugiere 8 productos básicos del súper que complementen o falten. SOLO JSON: ["producto1","producto2",...]`;
+    try {
+      const text = await api.askAI(prompt);
+      const clean = text.replace(/```json|```/g, "").trim();
+      const suggestions = JSON.parse(clean);
+      const newOnes = suggestions.filter(s => !items.some(i => i.name.toLowerCase() === s.toLowerCase()));
+      if (!newOnes.length) { alert("¡Tu lista ya tiene todo!"); setAiLoading(false); return; }
+      const added = await api.addShoppingBulk(newOnes);
+      setItems(prev => [...prev, ...added]);
+    } catch { alert("Error. Intenta de nuevo."); }
+    setAiLoading(false);
+  }
+
+  const pending = items.filter(i => !i.checked);
+  const done = items.filter(i => i.checked);
+
+  return (
+    <div style={{ padding: 20 }}>
+      <h2 style={{ color: "#fff", fontSize: 20, fontWeight: 800, marginBottom: 4 }}>🛒 Lista del Súper</h2>
+      <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 12, marginBottom: 20 }}>{pending.length} pendiente(s) · {done.length} listo(s)</p>
+
+      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === "Enter" && add()} placeholder="Agregar producto..."
+          style={{ flex: 1, padding: "12px 14px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, color: "#fff", fontSize: 14, outline: "none" }} />
+        <button onClick={add} style={{ padding: "12px 16px", background: "linear-gradient(135deg,#667eea,#764ba2)", border: "none", borderRadius: 12, color: "#fff", fontWeight: 800, fontSize: 18, cursor: "pointer" }}>+</button>
+      </div>
+
+      <button onClick={aiSuggest} disabled={aiLoading} style={{ width: "100%", padding: "12px 0", background: aiLoading ? "rgba(255,255,255,0.05)" : "rgba(102,126,234,0.12)", border: "1px solid rgba(102,126,234,0.3)", borderRadius: 12, color: aiLoading ? "rgba(255,255,255,0.3)" : "#667eea", fontWeight: 700, fontSize: 13, cursor: aiLoading ? "not-allowed" : "pointer", marginBottom: 20 }}>
+        {aiLoading ? "🤖 Analizando tu nevera..." : "🤖 Sugerir con IA según mi nevera"}
+      </button>
+
+      {loading && <p style={{ color: "rgba(255,255,255,0.3)", textAlign: "center" }}>Cargando...</p>}
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {pending.map(i => <ShopItem key={i.id} item={i} onToggle={toggle} onRemove={remove} />)}
+        {done.length > 0 && (
+          <>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, marginBottom: 4 }}>
+              <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 11, fontWeight: 700, margin: 0 }}>COMPLETADOS ({done.length})</p>
+              <button onClick={clearChecked} style={{ background: "none", border: "none", color: "#f5576c", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Limpiar</button>
+            </div>
+            {done.map(i => <ShopItem key={i.id} item={i} onToggle={toggle} onRemove={remove} />)}
+          </>
+        )}
+        {items.length === 0 && !loading && <p style={{ color: "rgba(255,255,255,0.3)", textAlign: "center", marginTop: 20 }}>Tu lista está vacía</p>}
+      </div>
+    </div>
+  );
+}
+
+function ShopItem({ item, onToggle, onRemove }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 12, background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: "12px 14px", border: "1px solid rgba(255,255,255,0.07)", opacity: item.checked ? 0.5 : 1 }}>
+      <button onClick={() => onToggle(item.id, item.checked)} style={{ width: 24, height: 24, borderRadius: 8, border: `2px solid ${item.checked ? "#43e97b" : "rgba(255,255,255,0.2)"}`, background: item.checked ? "#43e97b" : "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#0f0f1a", fontSize: 13, fontWeight: 800, flexShrink: 0 }}>
+        {item.checked ? "✓" : ""}
+      </button>
+      <p style={{ flex: 1, color: "#fff", fontSize: 14, margin: 0, textDecoration: item.checked ? "line-through" : "none" }}>{item.name}</p>
+      <button onClick={() => onRemove(item.id)} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.3)", cursor: "pointer", fontSize: 16 }}>✕</button>
+    </div>
+  );
+}
